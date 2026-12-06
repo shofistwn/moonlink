@@ -46,6 +46,13 @@ export declare function makeStreamRequest(initialUrl: string, options: http.Requ
     body?: any;
 }, timeout?: number): Promise<StreamResponse>;
 export declare function stringifyWithReplacer(obj: any): string;
+export declare function serializeTrackForStorage(track: {
+    encoded?: string;
+    requester?: any;
+}, requesterCache?: Map<object, unknown>): {
+    encoded?: string;
+    requester?: unknown;
+};
 export declare const nodeLinkSources: Set<string>;
 export declare const sources: {
     youtube: string;

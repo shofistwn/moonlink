@@ -24,6 +24,7 @@ export declare class Manager extends EventEmitter<IManagerEvents> {
     clearRecommendationCache(): void;
     use(connector: Connector, client: any): this;
     init(clientId: string): Promise<this>;
+    shutdown(): Promise<void>;
     private startIdleMonitoring;
     private isSpotifyEnabled;
     private isDeezerEnabled;

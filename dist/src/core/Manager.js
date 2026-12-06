@@ -171,6 +171,16 @@ class Manager extends Util_1.EventEmitter {
         this.emit("debug", `Moonlink.js > Manager >> Initialized. ClientId: ${this.clientId}`);
         return this;
     }
+    async shutdown() {
+        if (this.idleCheckInterval) {
+            clearInterval(this.idleCheckInterval);
+            this.idleCheckInterval = undefined;
+        }
+        if (this.database) {
+            await this.database.shutdown();
+        }
+        this.initialized = false;
+    }
     startIdleMonitoring() {
         const idleTimeout = this.options.playerDestruction?.idleTimeout ?? 300000;
         this.idleCheckInterval = setInterval(async () => {

@@ -1,4 +1,5 @@
 import { Track } from "./Track";
+import { serializeTrackForStorage } from "../Util";
 import type { Manager } from "../core/Manager";
 import type { Player } from "./Player";
 
@@ -13,7 +14,8 @@ export class Queue {
     }
 
     private _updateQueue(): void {
-        this.player.updateData('queue', this.tracks.map(t => ({ encoded: t.encoded, requester: t.requester })));
+        const requesterCache = new Map<object, unknown>();
+        this.player.updateData('queue', this.tracks.map(t => serializeTrackForStorage(t, requesterCache)));
         if (this.player.autoSyncNextTrack) {
             this.player.syncNextTrack().catch(() => {});
         }

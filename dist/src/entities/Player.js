@@ -74,10 +74,8 @@ class Player {
                 this.lastPosition = this.current.position;
             }
         }
-        if (config.queue && Array.isArray(config.queue)) {
-            for (const track of config.queue) {
-                this.queue.add(new Track_1.Track((0, Util_1.decodeTrack)(track.encoded), track.requester));
-            }
+        if (config.queue && Array.isArray(config.queue) && config.queue.length > 0) {
+            this.queue.add(config.queue.map(track => new Track_1.Track((0, Util_1.decodeTrack)(track.encoded), track.requester)));
         }
         if (config.previous && Array.isArray(config.previous)) {
             for (const track of config.previous) {
@@ -250,7 +248,12 @@ class Player {
     }
     async updateData(path, data) {
         const dbPath = `players.${this.guildId}${path ? `.${path}` : ''}`;
-        await this.manager.database.set(dbPath, data);
+        try {
+            await this.manager.database.set(dbPath, data);
+        }
+        catch (err) {
+            this.manager.emit('debug', `Moonlink.js > Player -> Failed to update database at ${dbPath}: ${err?.message ?? err}`);
+        }
     }
     assertNodeLinkFeature(feature) {
         if (!this.node.isNodeLink) {
@@ -421,7 +424,7 @@ class Player {
         const oldTrackTitle = this.current?.title ?? "null";
         this.current = nextTrack instanceof Track_1.Track ? nextTrack : new Track_1.Track(nextTrack);
         this.current.position = finalOptions.position || 0;
-        this.updateData("current", { encoded: this.current.encoded, requester: this.current.requester });
+        this.updateData("current", (0, Util_1.serializeTrackForStorage)(this.current));
         this.manager.emit("debug", `Moonlink.js > Player#play >> Player state changed: current track: ${oldTrackTitle} -> ${this.current.title}`);
         const oldPlaying = this.playing;
         const oldPaused = this.paused;
@@ -477,6 +480,9 @@ class Player {
             this.playing = oldPlaying;
             this.paused = oldPaused;
             this.current = previousTrack;
+            this.updateData("playing", this.playing);
+            this.updateData("paused", this.paused);
+            this.updateData("current", previousTrack ? (0, Util_1.serializeTrackForStorage)(previousTrack) : null);
             this.queue.unshift(nextTrack);
             return false;
         }
@@ -486,7 +492,8 @@ class Player {
             if (this.previous.length > historyLimit) {
                 this.previous.shift();
             }
-            this.updateData("previous", this.previous.map(t => ({ encoded: t.encoded, requester: t.requester })));
+            const requesterCache = new Map();
+            this.updateData("previous", this.previous.map(t => (0, Util_1.serializeTrackForStorage)(t, requesterCache)));
             this.manager.emit("debug", `Moonlink.js > Player#play << Added track "${previousTrack.title}" to history for guild ${this.guildId}. History size: ${this.previous.length}`);
         }
         this.set("isBackPlay", false);

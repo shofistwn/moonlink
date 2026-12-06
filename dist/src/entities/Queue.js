@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.Queue = void 0;
+const Util_1 = require("../Util");
 class Queue {
     player;
     manager;
@@ -10,7 +11,8 @@ class Queue {
         this.manager = player.manager;
     }
     _updateQueue() {
-        this.player.updateData('queue', this.tracks.map(t => ({ encoded: t.encoded, requester: t.requester })));
+        const requesterCache = new Map();
+        this.player.updateData('queue', this.tracks.map(t => (0, Util_1.serializeTrackForStorage)(t, requesterCache)));
         if (this.player.autoSyncNextTrack) {
             this.player.syncNextTrack().catch(() => { });
         }

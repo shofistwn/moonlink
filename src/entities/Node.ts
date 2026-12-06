@@ -6,6 +6,7 @@ import {
   generateUUID,
   stringifyWithReplacer,
   decodeTrack,
+  serializeTrackForStorage,
   type NodeLinkResponse,
   nodeLinkOnlyError,
 } from "../Util";
@@ -338,9 +339,17 @@ export class Node {
       `Moonlink.js > Node -> Attempting connection to ${this.identifier} (${this.host}:${this.port}).`
     );
 
-    const nodeData = await this.manager.database.get<{ sessionId: string }>(
-      `nodes.${this.uuid}`
-    );
+    let nodeData: { sessionId: string } | undefined;
+    try {
+      nodeData = await this.manager.database.get<{ sessionId: string }>(
+        `nodes.${this.uuid}`
+      );
+    } catch (err) {
+      this.manager.emit(
+        "debug",
+        `Moonlink.js > Node -> Failed to read session from database for ${this.identifier}: ${(err as Error)?.message ?? err}`
+      );
+    }
     const sessionId = nodeData?.sessionId;
 
     let headers: Record<string, string> = {
@@ -699,9 +708,16 @@ export class Node {
         this.resumed = payload.resumed;
         this.setState(NodeState.READY);
 
-        await this.manager.database.set(`nodes.${this.uuid}`, {
-          sessionId: this.sessionId,
-        });
+        try {
+          await this.manager.database.set(`nodes.${this.uuid}`, {
+            sessionId: this.sessionId,
+          });
+        } catch (err) {
+          this.manager.emit(
+            "debug",
+            `Moonlink.js > Node -> Failed to save session to database for ${this.identifier}: ${(err as Error)?.message ?? err}`
+          );
+        }
 
         if (this.manager.options.resume) {
           void this.enableResumeWithRetry();
@@ -714,7 +730,12 @@ export class Node {
             this.manager.emit("nodeResume", this);
             this.pendingRecovery = false;
             this.cancelResumeWindow();
-            this._resumePlayers();
+            void this._resumePlayers().catch((err) => {
+              this.manager.emit(
+                "debug",
+                `Moonlink.js > Node > Failed to resume players on ${this.identifier}: ${(err as Error)?.message ?? err}`
+              );
+            });
           } else {
             this.pendingRecovery = true;
             if (!this.resumeWindowActive) {
@@ -774,9 +795,12 @@ export class Node {
               lastState.position > 0
           );
           if (!shouldPreservePosition || currentState.position > 0) {
+            const positionChanged = player.current.position !== currentState.position;
             player.current.position = currentState.position;
             player.current.time = currentState.time;
-            player.updateData("current.position", currentState.position);
+            if (positionChanged) {
+              player.updateData("current.position", currentState.position);
+            }
           }
           if (shouldPreservePosition) {
             player.set("lastKnownPosition", lastState.position);
@@ -1036,7 +1060,8 @@ export class Node {
         if (player.previous.length > historyLimit) {
           player.previous.shift();
         }
-        player.updateData("previous", player.previous.map((t: any) => ({ encoded: t.encoded, requester: t.requester })));
+        const requesterCache = new Map<object, unknown>();
+        player.updateData("previous", player.previous.map((t: any) => serializeTrackForStorage(t, requesterCache)));
       }
       player.set("isBackPlay", false);
 
@@ -1056,7 +1081,7 @@ export class Node {
       }
 
       player.current = trackForEvent;
-      player.updateData("current", { encoded: player.current.encoded, requester: player.current.requester });
+      player.updateData("current", serializeTrackForStorage(player.current));
 
       if (player.nextTrack?.encoded === player.current.encoded) {
         player.nextTrack = undefined;
@@ -1727,6 +1752,9 @@ export class Node {
     player.current = null;
     player.playing = false;
     player.paused = false;
+    player.updateData("current", player.current);
+    player.updateData("playing", player.playing);
+    player.updateData("paused", player.paused);
     this.manager.emit("debug", `Moonlink.js > Node#handleQueueEnd >> Player state updated: current=${player.current}, playing=${player.playing}, paused=${player.paused} for player ${player.guildId}.`);
     
     this.manager.emit("queueEnd", player, lastTrack);
@@ -1763,7 +1791,16 @@ export class Node {
       );
       return;
     }
-    const players = await this.rest.getPlayers();
+    let players: any[];
+    try {
+      players = await this.rest.getPlayers();
+    } catch (err) {
+      this.manager.emit(
+        "debug",
+        `Moonlink.js > Node > Failed to fetch players for resume on ${this.uuid}: ${(err as Error)?.message ?? err}`
+      );
+      return;
+    }
     if (!players || players?.length === 0) {
       this.manager.emit(
         "debug",
@@ -1794,51 +1831,65 @@ export class Node {
             continue;
           }
 
-          const storage: any = await this.manager.database.get(
-            `players.${guildId}`
-          );
-          if (!storage) {
+          let storage: any;
+          try {
+            storage = await this.manager.database.get(`players.${guildId}`);
+          } catch (err) {
             this.manager.emit(
               "debug",
-              `Moonlink.js > Node > No stored data found for player ${guildId}, skipping resume.`
+              `Moonlink.js > Node > Failed to read stored data for player ${guildId}: ${(err as Error)?.message ?? err}`
             );
             continue;
           }
-    
-          this.manager.emit(
-            "debug",
-            `Moonlink.js > Node > Attempting to resume player ${guildId} on node ${this.uuid}.`
-          );
-    
-          const reconstructedPlayer = this.manager.players.create({
-            ...storage,
-            guildId: guildId,
-            voiceChannelId: storage.voiceChannelId,
-            textChannelId: storage.textChannelId,
-            selfDeaf: storage.selfDeaf,
-            selfMute: storage.selfMute,
-            volume: playerInfo.volume,
-            node: this.identifier,
-          });
-    
-          this.manager.emit("playerResuming", reconstructedPlayer);
-          reconstructedPlayer.isResuming = true;
-    
-          await reconstructedPlayer.connect();
-    
-          reconstructedPlayer.playing = playerInfo.paused === false;
-          reconstructedPlayer.paused = playerInfo.paused ?? false;
-    
-          if (reconstructedPlayer.current) {
-            reconstructedPlayer.current.position = playerInfo.state.position;
+          if (!storage?.voiceChannelId) {
+            this.manager.emit(
+              "debug",
+              `Moonlink.js > Node > No valid stored data found for player ${guildId}, skipping resume.`
+            );
+            continue;
           }
-    
-          this.manager.emit(
-            "debug",
-            `Moonlink.js > Node > Player ${guildId} has been resumed on node ${this.uuid}.`
-          );
-          this.manager.emit("playerResumed", reconstructedPlayer);
-          reconstructedPlayer.isResuming = false;
+
+          try {
+            this.manager.emit(
+              "debug",
+              `Moonlink.js > Node > Attempting to resume player ${guildId} on node ${this.uuid}.`
+            );
+
+            const reconstructedPlayer = this.manager.players.create({
+              ...storage,
+              guildId: guildId,
+              voiceChannelId: storage.voiceChannelId,
+              textChannelId: storage.textChannelId,
+              selfDeaf: storage.selfDeaf,
+              selfMute: storage.selfMute,
+              volume: playerInfo.volume,
+              node: this.identifier,
+            });
+
+            this.manager.emit("playerResuming", reconstructedPlayer);
+            reconstructedPlayer.isResuming = true;
+
+            await reconstructedPlayer.connect();
+
+            reconstructedPlayer.playing = playerInfo.paused === false;
+            reconstructedPlayer.paused = playerInfo.paused ?? false;
+
+            if (reconstructedPlayer.current) {
+              reconstructedPlayer.current.position = playerInfo.state.position;
+            }
+
+            this.manager.emit(
+              "debug",
+              `Moonlink.js > Node > Player ${guildId} has been resumed on node ${this.uuid}.`
+            );
+            this.manager.emit("playerResumed", reconstructedPlayer);
+            reconstructedPlayer.isResuming = false;
+          } catch (err) {
+            this.manager.emit(
+              "debug",
+              `Moonlink.js > Node > Failed to resume player ${guildId} on node ${this.uuid}: ${(err as Error)?.message ?? err}`
+            );
+          }
         }
       }
     }

@@ -193,6 +193,18 @@ export class Manager extends EventEmitter<IManagerEvents> {
         return this;
     }
 
+    /** Gracefully stops background timers and shuts down the database provider. */
+    public async shutdown(): Promise<void> {
+        if (this.idleCheckInterval) {
+            clearInterval(this.idleCheckInterval);
+            this.idleCheckInterval = undefined;
+        }
+        if (this.database) {
+            await this.database.shutdown();
+        }
+        this.initialized = false;
+    }
+
     private startIdleMonitoring(): void {
         const idleTimeout = this.options.playerDestruction?.idleTimeout ?? 300000;
         

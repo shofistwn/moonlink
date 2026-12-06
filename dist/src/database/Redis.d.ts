@@ -1,0 +1,37 @@
+import type { Manager } from '../core/Manager';
+import type { IRedisDatabaseOptions } from '../typings/Interfaces';
+export declare class Redis {
+    private client;
+    private ownsClient;
+    private quitOnShutdown;
+    private prefix;
+    private initialized;
+    private closing;
+    private initPromise?;
+    private shutdownPromise?;
+    private errorHandlerClient?;
+    private queues;
+    private pendingBatches;
+    private clearBarrier;
+    init(manager: Manager, options?: IRedisDatabaseOptions): Promise<void>;
+    private pingWithTimeout;
+    private assertInitialized;
+    private getBucketKey;
+    private getClientKeyPrefix;
+    private stripClientPrefix;
+    private enqueueBucket;
+    private drainSubQueues;
+    private ensureEmptySentinel;
+    private replaceHash;
+    private delBuckets;
+    private scanKeys;
+    private deserializeHash;
+    get<T>(key: string): Promise<T | undefined>;
+    set<T>(key: string, value: T): Promise<void>;
+    private executeBatch;
+    has(key: string): Promise<boolean>;
+    remove(key: string): Promise<boolean>;
+    keys(pattern?: string): Promise<string[]>;
+    clear(): Promise<void>;
+    shutdown(): Promise<void>;
+}

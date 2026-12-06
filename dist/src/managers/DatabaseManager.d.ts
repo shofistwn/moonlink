@@ -1,7 +1,8 @@
 import { Manager } from "../core/Manager";
 import { Memory } from "../database/Memory";
 import { Local } from "../database/Local";
-type DatabaseProvider = Memory | Local;
+import { Redis } from "../database/Redis";
+type DatabaseProvider = Memory | Local | Redis;
 export declare class DatabaseManager {
     provider: DatabaseProvider;
     private manager;

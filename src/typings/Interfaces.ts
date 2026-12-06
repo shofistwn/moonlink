@@ -130,10 +130,51 @@ export interface IManagerOptionsConfig {
     playerHealth?: IPlayerHealthOptions;
     trackPartial?: TPartialTrackProperties[];
     database?: {
-        type: 'memory' | 'local';
-        options?: any;
+        type: 'memory' | 'local' | 'redis';
+        options?: IRedisDatabaseOptions | any;
     };
     recommendations?: IRecommendationsOptions;
+}
+
+export interface IRedisMulti {
+    del(...keys: string[]): this;
+    hset(key: string, ...args: any[]): this;
+    exec(): Promise<Array<[Error | null, any]> | null>;
+}
+
+export interface IRedisClient {
+    hget(key: string, field: string): Promise<string | null>;
+    hgetall(key: string): Promise<Record<string, string>>;
+    hset(key: string, ...args: any[]): Promise<number>;
+    hdel(key: string, ...fields: string[]): Promise<number>;
+    hlen(key: string): Promise<number>;
+    del(...keys: string[]): Promise<number>;
+    scan(cursor: string | number, ...args: (string | number)[]): Promise<[string, string[]]>;
+    ping(): Promise<string>;
+    quit(): Promise<string>;
+    on(event: string, listener: (...args: any[]) => void): any;
+    multi?(): IRedisMulti;
+    connect?(): Promise<void>;
+    disconnect?(reconnect?: boolean): void;
+    status?: string;
+    options?: {
+        keyPrefix?: string;
+        [key: string]: any;
+    };
+}
+
+export interface IRedisDatabaseOptions {
+    client?: IRedisClient;
+    url?: string;
+    host?: string;
+    port?: number;
+    password?: string;
+    username?: string;
+    db?: number;
+    keyPrefix?: string;
+    connectTimeout?: number;
+    quitOnShutdown?: boolean;
+    [key: string]: any;
 }
 
 export interface IRecommendationsOptions {

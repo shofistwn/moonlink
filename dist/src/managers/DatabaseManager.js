@@ -3,20 +3,24 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.DatabaseManager = void 0;
 const Memory_1 = require("../database/Memory");
 const Local_1 = require("../database/Local");
+const Redis_1 = require("../database/Redis");
 class DatabaseManager {
     provider;
     manager;
     dbConfig;
     constructor(manager) {
         this.manager = manager;
-        this.dbConfig = this.manager.options.database || { type: 'memory' };
+        this.dbConfig = this.manager.options.database || { type: 'local' };
         switch (this.dbConfig.type) {
-            case 'local':
-                this.provider = new Local_1.Local();
+            case 'redis':
+                this.provider = new Redis_1.Redis();
                 break;
             case 'memory':
-            default:
                 this.provider = new Memory_1.Memory();
+                break;
+            case 'local':
+            default:
+                this.provider = new Local_1.Local();
                 break;
         }
     }

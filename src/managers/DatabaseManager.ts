@@ -1,25 +1,29 @@
 import { Manager } from "../core/Manager";
 import { Memory } from "../database/Memory";
 import { Local } from "../database/Local";
+import { Redis } from "../database/Redis";
 
-type DatabaseProvider = Memory | Local;
+type DatabaseProvider = Memory | Local | Redis;
 
 export class DatabaseManager {
   public provider: DatabaseProvider;
   private manager: Manager;
-  private dbConfig: { type: 'memory' | 'local'; options?: any; };
+  private dbConfig: { type: 'memory' | 'local' | 'redis'; options?: any; };
 
   constructor(manager: Manager) {
     this.manager = manager;
-    this.dbConfig = this.manager.options.database || { type: 'memory' };
+    this.dbConfig = this.manager.options.database || { type: 'local' };
     
     switch (this.dbConfig.type) {
-      case 'local':
-        this.provider = new Local();
+      case 'redis':
+        this.provider = new Redis();
         break;
       case 'memory':
-      default:
         this.provider = new Memory();
+        break;
+      case 'local':
+      default:
+        this.provider = new Local();
         break;
     }
   }

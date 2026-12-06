@@ -535,6 +535,43 @@ export function stringifyWithReplacer(obj: any): string {
   });
 }
 
+/** Serializes a track reference for database storage without failing on non-JSON requesters. */
+export function serializeTrackForStorage(
+  track: { encoded?: string; requester?: any },
+  requesterCache?: Map<object, unknown>
+): { encoded?: string; requester?: unknown } {
+  const requester = track?.requester;
+  if (
+    requester === undefined ||
+    requester === null ||
+    typeof requester === "string" ||
+    typeof requester === "number" ||
+    typeof requester === "boolean"
+  ) {
+    return { encoded: track?.encoded, requester };
+  }
+
+  if (typeof requester === "object" && requesterCache?.has(requester)) {
+    return { encoded: track?.encoded, requester: requesterCache.get(requester) };
+  }
+
+  let resolved: unknown = requester;
+  try {
+    JSON.stringify(requester);
+  } catch {
+    const fallback: Record<string, string> = {};
+    if (typeof requester.id === "string") fallback.id = requester.id;
+    if (typeof requester.username === "string") fallback.username = requester.username;
+    if (typeof requester.tag === "string") fallback.tag = requester.tag;
+    resolved = Object.keys(fallback).length > 0 ? fallback : undefined;
+  }
+
+  if (typeof requester === "object" && requesterCache) {
+    requesterCache.set(requester, resolved);
+  }
+  return { encoded: track?.encoded, requester: resolved };
+}
+
 /** NodeLink-only search prefixes. See https://github.com/PerformanC/NodeLink */
 export const nodeLinkSources = new Set([
   "admsearch",
