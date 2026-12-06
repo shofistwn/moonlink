@@ -1,11 +1,10 @@
 {
   "compilerOptions": {
     "lib": ["ESNext"],
+    "types": ["node"],
     "module": "commonjs",
-    "moduleResolution": "node",
     "target": "ESNext",
     "outDir": "./dist",
-    "baseUrl": ".",
     "paths": {
       "package.json": ["./package.json"]
     },
@@ -16,6 +15,7 @@
     "skipLibCheck": true,
     "skipDefaultLibCheck": true,
     "declaration": true,
+    "strict": false,
     "alwaysStrict": true,
     "resolveJsonModule": true,
     "removeComments": true,

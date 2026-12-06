@@ -149,7 +149,13 @@ export interface IRedisClient {
     hdel(key: string, ...fields: string[]): Promise<number>;
     hlen(key: string): Promise<number>;
     del(...keys: string[]): Promise<number>;
-    scan(cursor: string | number, ...args: (string | number)[]): Promise<[string, string[]]>;
+    scan(
+        cursor: string | number,
+        patternToken: 'MATCH',
+        pattern: string,
+        countToken: 'COUNT',
+        count: number | string
+    ): Promise<[string, string[]]>;
     ping(): Promise<string>;
     quit(): Promise<string>;
     on(event: string, listener: (...args: any[]) => void): any;

@@ -61,7 +61,8 @@ class Redis {
             else {
                 let IORedis;
                 try {
-                    IORedis = require('ioredis');
+                    const resolved = require.resolve('ioredis', { paths: [__dirname, process.cwd()] });
+                    IORedis = require(resolved);
                 }
                 catch {
                     throw new Error('ioredis is required for the Redis database provider. Install it with: npm install ioredis');
